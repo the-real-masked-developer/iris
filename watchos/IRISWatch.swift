@@ -147,6 +147,7 @@ struct IRISWatch: App {
                     if let turn = link.journal.turns.first(where: { $0.attachments.contains(item.id) }) {
                         NavigationLink("Réponse") { pages(turn) }
                     }
+                    NavigationLink("Questions") { Questions(rows: [item], ask: openSubject) }
                     Text(item.text.isEmpty ? "Pas de texte reconnu" : item.text)
                     Button("Analyser") {
                         draft = Draft(prompt: "Analyse ce document.", attachments: [item.id], provider: provider, style: detail)
@@ -157,6 +158,14 @@ struct IRISWatch: App {
                 }
             }
         } else { Text("Aucun résultat disponible") }
+    }
+
+    private func openSubject(_ request: Draft) {
+        var next = request
+        next.provider = provider
+        next.style = detail
+        draft = next
+        compose = true
     }
 
     private var assistant: some View {
@@ -183,6 +192,14 @@ struct IRISWatch: App {
                     Text(link.note).font(.caption)
                     ForEach(rows) { row in
                         Button { draft.toggle(row.id) } label: { Attachment(row: row, selected: draft.attachments.contains(row.id)) }
+                    }
+                }
+            }
+            if !draft.attachments.isEmpty {
+                NavigationLink("Voir les questions") {
+                    Questions(rows: draft.attachments.compactMap { id in rows.first { $0.id == id } }) { request in
+                        openSubject(request)
+                        link.note = "Question ajoutée au brouillon"
                     }
                 }
             }

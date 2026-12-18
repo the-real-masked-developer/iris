@@ -1,53 +1,8 @@
 import SwiftUI
 
-enum Provider: String, CaseIterable {
-    case openAI = "OpenAI", gemini = "Gemini"
-    var model: String { self == .openAI ? "gpt-5-mini" : "gemini-3.8-flash" }
-
-    func answer(_ prompt: String, model: String, key: String, photos: [Data]) async throws -> String {
-        guard model.range(of: "^[a-zA-Z0-9._-]+$", options: .regularExpression) != nil else {
-            throw URLError(.badURL)
-        }
-        let url = self == .openAI ? "https://api.openai.com/v1/chat/completions" :
-            "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent"
-        var request = URLRequest(url: URL(string: url)!, timeoutInterval: 90)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body: [String: Any]
-        if self == .openAI {
-            request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
-            var content: [[String: Any]] = [["type": "text", "text": prompt]]
-            for photo in photos {
-                content.append(["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + photo.base64EncodedString()]])
-            }
-            body = ["model": model, "store": false, "messages": [["role": "user", "content": content]]]
-        } else {
-            request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
-            var input: [[String: Any]] = [["text": prompt]]
-            for photo in photos {
-                input.append(["inline_data": ["mime_type": "image/jpeg", "data": photo.base64EncodedString()]])
-            }
-            body = ["contents": [["parts": input]]]
-        }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw URLError(.badServerResponse)
-        }
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let choices = json?[self == .openAI ? "choices" : "candidates"] as? [[String: Any]]
-        let message = choices?.first?[self == .openAI ? "message" : "content"] as? [String: Any]
-        let parts = message?["parts"] as? [[String: Any]]
-        let result = message?["content"] as? String ?? parts?.compactMap { $0["text"] as? String }.joined()
-        guard let result, !result.isEmpty else { throw URLError(.cannotParseResponse) }
-        return result
-    }
-}
-
 struct Assistant: View {
     @State var draft: Draft
+    @ObservedObject var courses: Courses
     let readings: [Reading]
     let history: [Turn]
     let completed: (Turn) throws -> Void
@@ -63,8 +18,12 @@ struct Assistant: View {
     @State private var sent = Set<UUID>()
     @State private var local: [Turn] = []
     private var provider: Provider { Provider(rawValue: draft.provider) ?? .openAI }
-    private var prompt: String { draft.render(readings, history: local + history) }
+    private var prompt: String { draft.render(readings, history: local + history, sources: courses.docs) }
     private var missing: Bool { draft.attachments.contains { id in !readings.contains { $0.id == id } } }
+    private var missingRefs: Bool { (draft.references ?? []).contains { id in !courses.docs.contains { $0.id == id } } }
+    private var refs: Binding<[UUID]> {
+        Binding(get: { draft.references ?? [] }, set: { draft.references = $0 })
+    }
 
     private func submit() {
         guard !busy, !missing, !sent.contains(draft.id) else { return }
@@ -84,7 +43,7 @@ struct Assistant: View {
                 }
                 let answer = try await provider.answer(prompt, model: model, key: key, photos: photos)
                 let turn = Turn(id: draft.id, thread: draft.thread, date: Date(), prompt: draft.prompt,
-                                attachments: draft.attachments, provider: draft.provider, answer: answer)
+                                attachments: draft.attachments, provider: draft.provider, answer: answer, references: draft.references)
                 result = turn
                 local.insert(turn, at: 0)
                 try completed(turn)
@@ -108,6 +67,7 @@ struct Assistant: View {
                         AnswerPages(turn: result) { next in
                             draft.id = UUID()
                             draft.prompt = next
+                            draft.focus = next.isEmpty ? nil : next
                             includePhotos = false
                             self.result = nil
                         }
@@ -155,6 +115,20 @@ struct Assistant: View {
                 }
                 if !draft.attachments.isEmpty { Toggle("Inclure les images redimensionnées", isOn: $includePhotos) }
             }
+            Section("Cours de référence") {
+                NavigationLink("Choisir les cours · \(refs.wrappedValue.count)") {
+                    ReferencePicker(courses: courses, selected: refs)
+                }
+                ForEach(refs.wrappedValue.indices, id: \.self) { i in
+                    if let doc = courses.docs.first(where: { $0.id == refs.wrappedValue[i] }) {
+                        Text("D\(i+1) · " + doc.name).font(.caption)
+                    }
+                }
+                if missingRefs { Button("Retirer les références manquantes") {
+                    draft.references = refs.wrappedValue.filter { id in courses.docs.contains { $0.id == id } }
+                } }
+                Text("Les passages sont sélectionnés selon les mots de la question. Vérifie les extraits avant l’envoi.").font(.caption)
+            }
             Section("Destination") {
                 Picker("Fournisseur", selection: $draft.provider) {
                     ForEach(Provider.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
@@ -166,7 +140,7 @@ struct Assistant: View {
                 Text("Les 6 derniers échanges du fil et le texte des documents sélectionnés sont inclus. Appel potentiellement payant.").font(.caption)
                 if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
                 Button(busy ? "Envoi…" : "Envoyer à " + draft.provider) { confirm = true }
-                    .disabled(key.isEmpty || missing || draft.prompt.isEmpty || model.isEmpty)
+                    .disabled(key.isEmpty || missing || missingRefs || courses.busy || draft.prompt.isEmpty || model.isEmpty)
             }
         }.disabled(busy)
     }

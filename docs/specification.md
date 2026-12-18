@@ -22,3 +22,8 @@ Deux optiques spécialisées sont envisagées. Comparer intégration commune, mo
 ## Ordre de développement validé
 
 Développer et valider le parcours complet avec l’iPhone comme seule source optique. Adapter ensuite le moteur à la caméra externe. Les essais matériels externes restent différés.
+
+
+## Consultation du sujet et cours de référence
+
+Séparer les photos du sujet des cours choisis sur iPhone. Afficher les questions avant analyse, pouvoir reprendre une question seule ou une série. Importer localement les documents d’appui et permettre d’en modifier la sélection à chaque envoi. Montrer les extraits transmis et conserver les références de page. Garder l’installation pour la fin du développement.

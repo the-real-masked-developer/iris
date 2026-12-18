@@ -38,7 +38,7 @@
       "status": "planned"
     }
   ],
-  "next": "Vérifier la compilation 0.3.0 et les tests hors ligne. Différer l’installation jusqu’à la fin du développement.",
+  "next": "Vérifier la lecture des questions et les références PDF et TXT. Installation différée.",
   "measurements": [],
   "files": [
     "AGENTS.md",
@@ -64,7 +64,11 @@
     "ios/build.sh",
     "tests/PacketTest.swift",
     "ios/IRIS/Photos.swift",
-    "ios/Shared/Pages.swift"
+    "ios/Shared/Pages.swift",
+    "ios/IRIS/Provider.swift",
+    "tests/ProviderTest.swift",
+    "ios/Shared/Questions.swift",
+    "ios/IRIS/References.swift"
   ],
   "checks": {
     "archive": "passed_on_macos",
@@ -80,5 +84,5 @@
     "signed": false,
     "sha256": "03875adf5f3caf8e67a039088349eadd59f05d00415ac367f065073fc2cb6269"
   },
-  "candidate": "0.3.0"
+  "candidate": "0.4.0"
 }

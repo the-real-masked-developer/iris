@@ -59,7 +59,7 @@ struct Studio: View {
             guard let draft = try? JSONDecoder().decode(Draft.self, from: Data(value.utf8)),
                   !journal.turns.contains(where: { $0.id == draft.id }) else { return "Déjà traité ou invalide" }
             guard draft.attachments.allSatisfy({ id in readings.contains { $0.id == id } }) else { return "Original indisponible" }
-            question = draft
+            open(draft)
             return "Confirme sur l’iPhone"
         default: return "Commande inconnue"
         }
@@ -88,6 +88,13 @@ struct Studio: View {
         }
     }
 
+    @StateObject private var courses = Courses()
+    @AppStorage("courseSelection") private var courseSelection = Data()
+    private var courseIDs: Binding<[UUID]> {
+        Binding(get: { (try? JSONDecoder().decode([UUID].self, from: courseSelection)) ?? [] },
+                set: { courseSelection = (try? JSONEncoder().encode($0)) ?? Data() })
+    }
+
     @State private var journal = Journal()
     @State private var selection = [UUID]()
     @State private var imports = [PhotosPickerItem]()
@@ -99,7 +106,10 @@ struct Studio: View {
     @AppStorage("pendingDraft") private var draftData = Data()
 
     private func sync() { bridge.sync(journal.snapshot(readings, count: cache)) }
-    private func open(_ draft: Draft) {
+    private func open(_ request: Draft) {
+        var draft = request
+        let savedRefs = journal.turns.first { $0.thread == request.thread }?.references
+        draft.references = request.references ?? savedRefs ?? courseIDs.wrappedValue
         if gallery { pendingSheet = draft; gallery = false }
         else { question = draft }
     }
@@ -117,7 +127,7 @@ struct Studio: View {
         let item = try await Archive.shared.save(bytes, mode: .document, source: label)
         items.insert(item, at: 0)
         try await analyze(bytes, item)
-        selection.insert(item.id, at: 0)
+        selection.append(item.id)
     }
 
     private func importPhotos(_ photos: [PhotosPickerItem]) {
@@ -138,6 +148,16 @@ struct Studio: View {
         NavigationStack {
             List {
                 Section {
+                    NavigationLink("Cours de référence · \(courseIDs.wrappedValue.count)") {
+                        ReferencePicker(courses: courses, selected: courseIDs)
+                    }
+                    if !selection.isEmpty {
+                        NavigationLink("Voir les questions de la sélection") {
+                            Questions(rows: selection.compactMap { id in readings.first { $0.id == id } }) { draft in
+                                openSubject(draft)
+                            }
+                        }
+                    }
                     Button(selection.isEmpty ? "Nouveau fil" : "Interroger · \(selection.count) document(s)") {
                         open(Draft(prompt: selection.isEmpty ? "" : "Analyse les documents dans l’ordre.", attachments: selection, provider: destination, style: detail))
                     }
@@ -203,6 +223,13 @@ struct Studio: View {
     }
     @State private var deleting: UUID?
 
+    private func openSubject(_ draft: Draft) {
+        var updated = draft
+        updated.provider = destination
+        updated.style = detail
+        open(updated)
+    }
+
     private func entry(_ item: Capture) -> some View {
         Section(item.createdAt.formatted(date: .abbreviated, time: .standard)) {
             NavigationLink {
@@ -227,6 +254,7 @@ struct Studio: View {
                     else { selection.append(item.id) }
                 } label: { Attachment(row: row, selected: selection.contains(item.id)) }
                 if !row.warning.isEmpty { Text(row.warning).foregroundStyle(.orange) }
+                NavigationLink("Questions · \(SubjectQuestion.split(row).count)") { Questions(rows: [row], ask: openSubject) }
                 DisclosureGroup("Texte reconnu") { Text(row.text.isEmpty ? "Illisible" : row.text).textSelection(.enabled) }
                 if let turn = journal.turns.first(where: { $0.attachments.contains(item.id) }) {
                     NavigationLink("Dernière réponse") {
@@ -335,7 +363,7 @@ struct Studio: View {
         }
         .onChange(of: question?.id) { refresh() }
         .sheet(item: $question) { request in
-            Assistant(draft: request, readings: readings, history: journal.turns, completed: saveReply, status: { report($0) })
+            Assistant(draft: request, courses: courses, readings: readings, history: journal.turns, completed: saveReply, status: { report($0) })
         }
         .alert("IRIS", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") { failure = nil }

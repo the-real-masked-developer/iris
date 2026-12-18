@@ -4,6 +4,7 @@ import Foundation
 struct PacketTest {
     static func main() throws {
         try checkHistory()
+        checkCourses()
         let entries = (0..<30).map { i in
             Reading(id: UUID(), title: "Test", date: Date(), text: String(repeating: "abc", count: 3000),
                     warning: "", thumbnail: Data(repeating: 1, count: 9000), answer: String(repeating: "é", count: 4000))
@@ -45,5 +46,20 @@ extension PacketTest {
         precondition(!other.render([], history: journal.turns).contains("Réponse précédente"))
         let rows = Array(repeating: Reading(id: a, title: "", date: Date(), text: "", warning: "", thumbnail: Data()), count: 120)
         for limit in [20,50,100] { precondition(journal.snapshot(rows, count: limit).readings.count == limit) }
+    }
+}
+
+extension PacketTest {
+    static func checkCourses() {
+        let photo = Reading(id: UUID(), title: "Test", date: Date(), text: "Sujet\n1. Alpha ?\nA. Choix\nB. Choix\nQ2: Bêta ?\nDose 2.5\nQuestion 3) Gamma ?", warning: "", thumbnail: Data())
+        let questions = SubjectQuestion.split(photo)
+        precondition(questions.count == 3 && questions[0].text.contains("B. Choix") && questions[1].text.contains("Dose 2.5"))
+        let a = Reference(name: "a.pdf", pages: ["Autre chapitre","Gamma exemple"])
+        let b = Reference(name: "b.txt", pages: ["SECRET-FICTIF"])
+        let draft = Draft(prompt: "Gamma", attachments: [photo.id], focus: "Gamma", references: [a.id])
+        let content = draft.render([photo], history: [], sources: [b,a])
+        precondition(content.contains("[D1 p.2] Gamma exemple") && !content.contains("SECRET-FICTIF"))
+        let limited = Reference.excerpts([a], query: "Gamma", budget: 32)
+        precondition(limited.contains("Gamma") && !limited.contains("Autre chapitre"))
     }
 }
