@@ -17,7 +17,10 @@ struct IRISWatch: App {
     @State private var initialized = false
 
     private var rows: [Reading] {
-        let recent = link.packet.serial > link.journal.date ? link.packet.readings : []
+        let recent = link.packet.serial > link.journal.date ? link.packet.readings.map { item in
+            if let stored = link.journal.readings.first(where: { $0.id == item.id }), stored.text.hasPrefix(item.text) { return stored }
+            return item
+        } : []
         let ids = Set(recent.map(\.id))
         return Array((recent + link.journal.readings.filter { !ids.contains($0.id) }).prefix(limit))
     }
@@ -66,7 +69,7 @@ struct IRISWatch: App {
 
     private func pages(_ turn: Turn) -> some View {
         AnswerPages(turn: turn) { next in
-            draft = Draft(thread: turn.thread, prompt: next, attachments: turn.attachments, provider: provider, style: detail)
+            draft = Draft(thread: turn.thread, prompt: next, attachments: turn.attachments, provider: provider, style: detail, references: turn.references)
             compose = true
         }
     }

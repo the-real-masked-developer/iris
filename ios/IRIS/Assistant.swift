@@ -18,7 +18,22 @@ struct Assistant: View {
     @State private var sent = Set<UUID>()
     @State private var local: [Turn] = []
     private var provider: Provider { Provider(rawValue: draft.provider) ?? .openAI }
-    private var prompt: String { draft.render(readings, history: local + history, sources: courses.docs) }
+    @State private var review: String?
+    @State private var previewBusy = false
+    private func prepare() {
+        let request = draft
+        let rows = readings
+        let past = local + history
+        let docs = courses.docs
+        previewBusy = true
+        Task {
+            let text = await Task.detached(priority: .userInitiated) {
+                request.render(rows, history: past, sources: docs)
+            }.value
+            previewBusy = false
+            if draft == request { review = text }
+        }
+    }
     private var missing: Bool { draft.attachments.contains { id in !readings.contains { $0.id == id } } }
     private var missingRefs: Bool { (draft.references ?? []).contains { id in !courses.docs.contains { $0.id == id } } }
     private var refs: Binding<[UUID]> {
@@ -26,7 +41,7 @@ struct Assistant: View {
     }
 
     private func submit() {
-        guard !busy, !missing, !sent.contains(draft.id) else { return }
+        guard let prompt = review, !busy, !missing, !missingRefs, !sent.contains(draft.id) else { return }
         busy = true
         issue = ""
         sent.insert(draft.id)
@@ -42,8 +57,11 @@ struct Assistant: View {
                     }
                 }
                 let answer = try await provider.answer(prompt, model: model, key: key, photos: photos)
+                let names = refs.wrappedValue.enumerated().map { n, id in
+                    "D\(n+1) · " + (courses.docs.first { $0.id == id }?.name ?? "Indisponible")
+                }
                 let turn = Turn(id: draft.id, thread: draft.thread, date: Date(), prompt: draft.prompt,
-                                attachments: draft.attachments, provider: draft.provider, answer: answer, references: draft.references)
+                                attachments: draft.attachments, provider: draft.provider, answer: answer, references: draft.references, sourceNames: names)
                 result = turn
                 local.insert(turn, at: 0)
                 try completed(turn)
@@ -75,10 +93,11 @@ struct Assistant: View {
                 } else { editor }
             }
             .navigationTitle("Assistant")
-            .toolbar { Button("Fermer") { dismiss() }.disabled(busy) }
+            .toolbar { Button("Fermer") { dismiss() }.disabled(busy || previewBusy) }
             .interactiveDismissDisabled(busy)
             .onAppear { if model.isEmpty { model = provider.model } }
             .onChange(of: draft, initial: true) {
+                review = nil
                 if result == nil { UserDefaults.standard.set(try? JSONEncoder().encode(draft), forKey: "pendingDraft") }
             }
             .confirmationDialog("Transmettre à " + draft.provider + (includePhotos ? " avec les photos ?" : " en texte seul ?"), isPresented: $confirm, titleVisibility: .visible) {
@@ -136,12 +155,23 @@ struct Assistant: View {
                 TextField("Modèle", text: $model).textInputAutocapitalization(.never).autocorrectionDisabled()
                 SecureField("Clé API personnelle, non enregistrée", text: $key)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                DisclosureGroup("Vérifier tout le texte transmis") { Text(prompt).textSelection(.enabled) }
-                Text("Les 6 derniers échanges du fil et le texte des documents sélectionnés sont inclus. Appel potentiellement payant.").font(.caption)
+                if (local + history).contains(where: { $0.thread == draft.thread }) {
+                    Toggle("Inclure les 6 derniers échanges", isOn: Binding(get: { draft.includeHistory ?? true }, set: { draft.includeHistory = $0 }))
+                    Text("Les anciennes réponses peuvent citer des cours retirés.").font(.caption)
+                }
+                if let review {
+                    NavigationLink("Vérifier le texte et les extraits") {
+                        ScrollView { Text(review).textSelection(.enabled).padding() }.navigationTitle("Contenu envoyé")
+                    }
+                } else {
+                    Button(previewBusy ? "Préparation…" : "Préparer les extraits et la demande") { prepare() }
+                        .disabled(missing || missingRefs || courses.busy || draft.prompt.isEmpty)
+                }
+                Text("Le texte des photos sélectionnées est inclus. Appel potentiellement payant.").font(.caption)
                 if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
                 Button(busy ? "Envoi…" : "Envoyer à " + draft.provider) { confirm = true }
-                    .disabled(key.isEmpty || missing || missingRefs || courses.busy || draft.prompt.isEmpty || model.isEmpty)
+                    .disabled(review == nil || key.isEmpty || missing || missingRefs || courses.busy || draft.prompt.isEmpty || model.isEmpty)
             }
-        }.disabled(busy)
+        }.disabled(busy || previewBusy)
     }
 }

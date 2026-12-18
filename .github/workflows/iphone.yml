@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'feat(iris) - valider les parcours iPhone et Watch 0.4.0'
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'feat(iris) - valider les parcours iPhone et Watch 0.4.1'
     runs-on: macos-latest
     timeout-minutes: 12
     steps:
@@ -24,6 +24,8 @@ jobs:
           /tmp/iris-packet
           swiftc -parse-as-library ios/IRIS/Provider.swift tests/ProviderTest.swift -o /tmp/iris-provider
           /tmp/iris-provider
+          swiftc -parse-as-library ios/Shared/Packet.swift ios/IRIS/CourseReader.swift tests/CourseTest.swift -o /tmp/iris-course
+          /tmp/iris-course
       - run: brew install xcodegen
       - run: bash ios/build.sh
       - name: Livrer une préversion dans le dépôt public
@@ -32,9 +34,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh repo view "$GITHUB_REPOSITORY" --json isPrivate --jq .isPrivate)" = false
-          tag="iris-0.4.0-build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          tag="iris-0.4.1-build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" ios/IRIS-unsigned.ipa ios/IRIS-unsigned.sha256 \
-            --target "$GITHUB_SHA" --prerelease --title "IRIS 0.4.0 · iPhone + Apple Watch" \
+            --target "$GITHUB_SHA" --prerelease --title "IRIS 0.4.1 · iPhone + Apple Watch" \
             --notes "Paquet de test non signé. Signature personnelle requise sur les deux appareils. Voir ios/README.md. Aucun test matériel réalisé."
           gh release download "$tag" -D "$RUNNER_TEMP/verify"
           cd "$RUNNER_TEMP/verify"

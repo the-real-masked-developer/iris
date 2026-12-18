@@ -24,6 +24,9 @@ struct AnswerPages: View {
                                 Button(expanded ? "Masquer" : "Explication") { expanded.toggle() }
                                 if expanded { Text(card.explanation) }
                             }
+                            if let sources = turn.sourceNames, !sources.isEmpty {
+                                Text(sources.joined(separator: "\n")).font(.caption).foregroundStyle(.secondary)
+                            }
                             Button("Relancer cette question") { ask("Réponds uniquement à la question " + card.number + " : " + card.question) }
                             Button("Relancer la série") { ask(turn.prompt) }
                             Button("Poursuivre le fil") { ask("") }

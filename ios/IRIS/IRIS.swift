@@ -110,6 +110,7 @@ struct Studio: View {
         var draft = request
         let savedRefs = journal.turns.first { $0.thread == request.thread }?.references
         draft.references = request.references ?? savedRefs ?? courseIDs.wrappedValue
+        if draft.prompt.hasPrefix("Réponds uniquement") { draft.focus = draft.prompt }
         if gallery { pendingSheet = draft; gallery = false }
         else { question = draft }
     }
@@ -198,7 +199,7 @@ struct Studio: View {
                     ForEach(journal.turns.filter { $0.thread == root.thread }) { turn in
                         NavigationLink {
                             AnswerPages(turn: turn) { next in
-                                open(Draft(thread: turn.thread, prompt: next, attachments: turn.attachments, provider: turn.provider, style: detail))
+                                open(Draft(thread: turn.thread, prompt: next, attachments: turn.attachments, provider: turn.provider, style: detail, references: turn.references))
                             }.padding()
                         } label: {
                             VStack(alignment: .leading) {
@@ -258,7 +259,7 @@ struct Studio: View {
                 DisclosureGroup("Texte reconnu") { Text(row.text.isEmpty ? "Illisible" : row.text).textSelection(.enabled) }
                 if let turn = journal.turns.first(where: { $0.attachments.contains(item.id) }) {
                     NavigationLink("Dernière réponse") {
-                        AnswerPages(turn: turn) { next in open(Draft(thread: turn.thread, prompt: next, attachments: turn.attachments, provider: turn.provider)) }
+                        AnswerPages(turn: turn) { next in open(Draft(thread: turn.thread, prompt: next, attachments: turn.attachments, provider: turn.provider, references: turn.references)) }
                     }
                 } else if !row.answer.isEmpty { Text(row.answer) }
             }

@@ -44,6 +44,9 @@ extension PacketTest {
         precondition(draft.render([], history: journal.turns).contains("Réponse précédente"))
         let other = Draft(prompt: "Nouveau fil")
         precondition(!other.render([], history: journal.turns).contains("Réponse précédente"))
+        var isolated = draft
+        isolated.includeHistory = false
+        precondition(!isolated.render([], history: journal.turns).contains("Réponse précédente"))
         let rows = Array(repeating: Reading(id: a, title: "", date: Date(), text: "", warning: "", thumbnail: Data()), count: 120)
         for limit in [20,50,100] { precondition(journal.snapshot(rows, count: limit).readings.count == limit) }
     }
