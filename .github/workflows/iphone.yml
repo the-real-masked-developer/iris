@@ -5,14 +5,16 @@ on:
     paths: [".github/workflows/iphone.yml"]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'fix(iris) - valider le paquet iPhone et Watch 2'
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'fix(iris) - valider le paquet iPhone et Watch 3'
     runs-on: macos-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Tester les originaux et la synchronisation
         run: |
           set -euo pipefail
@@ -22,11 +24,18 @@ jobs:
           /tmp/iris-packet
       - run: brew install xcodegen
       - run: bash ios/build.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: IRIS-iPhone-Watch-unsigned
-          path: |
-            ios/IRIS-unsigned.ipa
-            ios/IRIS-unsigned.sha256
-          if-no-files-found: error
-          retention-days: 1
+      - name: Livrer une préversion dans le dépôt privé
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh repo view "$GITHUB_REPOSITORY" --json isPrivate --jq .isPrivate)" = true
+          tag="iris-0.2.0-build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" ios/IRIS-unsigned.ipa ios/IRIS-unsigned.sha256 \
+            --target "$GITHUB_SHA" --prerelease --title "IRIS 0.2.0 · iPhone + Apple Watch" \
+            --notes "Paquet de test non signé. Signature personnelle requise sur les deux appareils. Voir ios/README.md. Aucun test matériel réalisé."
+          gh release download "$tag" -D "$RUNNER_TEMP/verify"
+          cd "$RUNNER_TEMP/verify"
+          shasum -a 256 -c IRIS-unsigned.sha256
+          cat IRIS-unsigned.sha256
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, .assets[].url'

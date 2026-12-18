@@ -32,7 +32,7 @@ struct Studio: View {
     }
 
     private func handle(_ command: [String: String]) -> String {
-        guard phase == .active, !gallery, !busy, question == nil, loaded else {
+        guard UIApplication.shared.applicationState == .active, !gallery, !busy, question == nil, loaded else {
             return "Ouvre la caméra IRIS sur l’iPhone"
         }
         let value = command["value"] ?? ""
@@ -97,6 +97,7 @@ struct Studio: View {
     }
 
     private func refresh() {
+        bridge.receive = handle
         camera.configure(active: phase == .active && !gallery && question == nil, tele: tele)
     }
 
@@ -159,6 +160,9 @@ struct Studio: View {
             }
         }
         .padding(.horizontal).disabled(busy)
+        .overlay(alignment: .top) {
+            if busy { Text(notice.isEmpty ? "Capture en cours" : notice).padding(8).background(.black, in: Capsule()).foregroundStyle(.mint) }
+        }
         .onChange(of: phase, initial: true) { refresh() }
         .onChange(of: tele) { notice = ""; refresh() }
         .onChange(of: gallery) { refresh() }

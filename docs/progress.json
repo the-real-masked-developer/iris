@@ -10,17 +10,17 @@
     {
       "id": "P01",
       "name": "Essais optiques",
-      "status": "prototype_pending_build"
+      "status": "partial_pending_device_tests"
     },
     {
       "id": "P02",
       "name": "Analyse IA",
-      "status": "partial_pending_build"
+      "status": "partial_pending_device_tests"
     },
     {
       "id": "P03",
       "name": "Interfaces iPhone et Apple Watch",
-      "status": "partial_pending_build"
+      "status": "partial_pending_device_tests"
     },
     {
       "id": "P04",
@@ -38,7 +38,7 @@
       "status": "planned"
     }
   ],
-  "next": "Vérifier la compilation des deux cibles, signer sur Windows, tester la liaison et les prises sur les appareils. P01 reste ouvert.",
+  "next": "Vérifier la préversion privée et la signature personnelle puis les essais sur appareils.",
   "measurements": [],
   "files": [
     "AGENTS.md",
@@ -67,7 +67,9 @@
   "checks": {
     "archive": "passed_on_macos",
     "packet": "passed_on_macos",
-    "build": "retry_after_reader_error",
-    "devices": "untested"
+    "build": "ios_watchos_compiled",
+    "devices": "untested",
+    "ipa": "archive_verified",
+    "delivery": "release_pending"
   }
 }

@@ -2,7 +2,7 @@
 
 ## Construire depuis Windows
 
-Le workflow [IRIS iPhone + Watch](https://github.com/the-real-masked-developer/iris/actions/workflows/iphone.yml) exécute deux tests Swift sur macOS puis compile séparément les cibles iOS 17 et watchOS 10. Vérifier le blocage des dépassements avant exécution. Dans Actions, utiliser Run workflow sur main si nécessaire. Attendre la réussite. Télécharger l’artefact IRIS-iPhone-Watch-unsigned sous 24 h et extraire le ZIP. Comparer le résultat de `Get-FileHash .\IRIS-unsigned.ipa -Algorithm SHA256` au fichier .sha256.
+Le workflow [IRIS iPhone + Watch](https://github.com/the-real-masked-developer/iris/actions/workflows/iphone.yml) exécute deux tests Swift sur macOS puis compile séparément les cibles iOS 17 et watchOS 10. Vérifier le blocage des dépassements avant exécution. Dans Actions, utiliser Run workflow sur main si nécessaire. Attendre la réussite. Dans [les versions privées](https://github.com/the-real-masked-developer/iris/releases), télécharger IRIS-unsigned.ipa et IRIS-unsigned.sha256 de la même préversion. Garder l’IPA intacte. Comparer le résultat de `Get-FileHash .\IRIS-unsigned.ipa -Algorithm SHA256` au fichier .sha256.
 
 Sur un Mac avec Xcode, SDK watchOS et XcodeGen, la commande équivalente depuis la racine est `bash ios/build.sh`. Le script vérifie les exécutables et les identifiants avant de réunir les deux apps dans une IPA non signée.
 
