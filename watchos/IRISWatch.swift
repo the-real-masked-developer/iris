@@ -5,44 +5,116 @@ import WatchKit
 struct IRISWatch: App {
     @StateObject private var link = Link()
     @AppStorage("haptic") private var haptic = true
-    @AppStorage("draft") private var draft = ""
+    @AppStorage("limit") private var limit = 20
+    @AppStorage("provider") private var provider = "OpenAI"
+    @AppStorage("detail") private var detail = "Standard"
+    @AppStorage("draft-v3") private var saved = Data()
+    @State private var draft = Draft()
     @State private var projection = false
-    @State private var attach = true
-    private var last: Reading? { link.packet.readings.first }
+    @State private var compose = false
+    @State private var attachNext: UUID?
+    @State private var waiting = false
+    @State private var initialized = false
+
+    private var rows: [Reading] {
+        let recent = link.packet.serial > link.journal.date ? link.packet.readings : []
+        let ids = Set(recent.map(\.id))
+        return Array((recent + link.journal.readings.filter { !ids.contains($0.id) }).prefix(limit))
+    }
 
     var body: some Scene {
         WindowGroup {
             NavigationStack {
                 List {
                     NavigationLink { controls } label: { Label("Capture", systemImage: "camera") }
-                    NavigationLink { result(last) } label: { Label("Résultats", systemImage: "text.viewfinder") }
-                    NavigationLink { assistant } label: { Label("Assistant IA", systemImage: "bubble.left") }
                     NavigationLink {
-                        List(link.packet.readings) { item in
-                            NavigationLink {
-                                result(link.packet.readings.first { $0.id == item.id })
-                            } label: {
-                                VStack(alignment: .leading) {
-                                    Text(item.title)
-                                    Text(item.date, style: .time).font(.caption)
-                                }
-                            }
-                        }.navigationTitle("Historique")
-                    } label: { Label("Historique", systemImage: "clock") }
-                    NavigationLink {
-                        List {
-                            Toggle("Vibrer", isOn: $haptic)
-                            Text("Analyse locale sur l’iPhone. Confirme chaque envoi IA sur le téléphone.")
-                            Button("Actualiser") { link.send("sync") }
-                            Text(link.note)
-                        }
-                    } label: { Label("Réglages", systemImage: "gear") }
+                        if let last = link.journal.turns.first { pages(last) }
+                        else { reading(rows.first) }
+                    } label: { Label("Résultats", systemImage: "text.viewfinder") }
+                    Button { compose = true } label: { Label("Assistant IA", systemImage: "bubble.left") }
+                    NavigationLink { history } label: { Label("Historique", systemImage: "clock") }
+                    NavigationLink { settings } label: { Label("Réglages", systemImage: "gear") }
+                    Text(link.packet.status).font(.caption)
                 }.navigationTitle("IRIS")
             }
+            .sheet(isPresented: $compose) { NavigationStack { assistant } }
             .tint(.mint)
-            .onAppear { link.start() }
-            .onChange(of: last?.id) { if haptic && last != nil { WKInterfaceDevice.current().play(.success) } }
+            .onAppear {
+                guard !initialized else { return }
+                initialized = true
+                draft = (try? JSONDecoder().decode(Draft.self, from: saved)) ?? Draft(provider: provider, style: detail)
+                link.start()
+            }
+            .onChange(of: draft) { saved = (try? JSONEncoder().encode(draft)) ?? Data() }
+            .onChange(of: link.journal.turns.first?.id) {
+                guard let turn = link.journal.turns.first else { return }
+                if turn.id == draft.id {
+                    draft = Draft(thread: turn.thread, provider: provider, style: detail)
+                    compose = false
+                }
+                if haptic { WKInterfaceDevice.current().play(.success) }
+            }
+            .onChange(of: link.packet.readings.first?.id) {
+                if let id = link.packet.readings.first?.id, waiting, id != attachNext {
+                    if !draft.attachments.contains(id) { draft.attachments.append(id) }
+                    waiting = false
+                }
+                if haptic { WKInterfaceDevice.current().play(.click) }
+            }
         }
+    }
+
+    private func pages(_ turn: Turn) -> some View {
+        AnswerPages(turn: turn) { next in
+            draft = Draft(thread: turn.thread, prompt: next, attachments: turn.attachments, provider: provider, style: detail)
+            compose = true
+        }
+    }
+
+    private var settings: some View {
+        List {
+            Toggle("Vibrer", isOn: $haptic)
+            Picker("Fournisseur", selection: $provider) {
+                Text("OpenAI").tag("OpenAI")
+                Text("Gemini").tag("Gemini")
+            }.onChange(of: provider) { draft.provider = provider }
+            Picker("Détail", selection: $detail) { ForEach(Draft.styles, id: \.self) { Text($0) } }
+                .onChange(of: detail) { draft.style = detail }
+            Picker("Miniatures", selection: $limit) {
+                ForEach([20,50,100], id: \.self) { Text(String($0)) }
+            }.onChange(of: limit) { link.send("cache", String(limit)) }
+            Button("Actualiser") { link.send("cache", String(limit)) }
+            Text(link.note).font(.caption)
+        }
+    }
+
+    private var history: some View {
+        List {
+            Section("Fils") {
+                ForEach(link.journal.threads) { root in
+                    NavigationLink {
+                        List(link.journal.turns.filter { $0.thread == root.thread }) { turn in
+                            NavigationLink { pages(turn) } label: {
+                                VStack(alignment: .leading) {
+                                    Text(turn.prompt).lineLimit(2)
+                                    Text(turn.date, style: .time).font(.caption)
+                                }
+                            }
+                        }
+                    } label: { Text(root.prompt).lineLimit(2) }
+                }
+            }
+            Section("Prises") {
+                ForEach(rows) { row in
+                    NavigationLink { reading(rows.first { $0.id == row.id }) } label: {
+                        VStack(alignment: .leading) {
+                            Text(row.title)
+                            Text(row.date, style: .time).font(.caption)
+                        }
+                    }
+                }
+            }
+        }.navigationTitle("Historique")
     }
 
     private var controls: some View {
@@ -58,22 +130,28 @@ struct IRISWatch: App {
                 Toggle("Projection", isOn: $projection)
                 Button(projection ? "Capturer · Projection" : "Capturer · Document") {
                     link.send("shoot", projection ? "Projection" : "Document")
-                }.tint(.mint)
+                }
                 Text(link.note).font(.caption)
-                if let last { NavigationLink("Dernière prise") { result(last) } }
+                if let row = rows.first { NavigationLink("Dernière prise") { reading(row) } }
             }
         }
     }
 
-    @ViewBuilder private func result(_ item: Reading?) -> some View {
+    @ViewBuilder private func reading(_ item: Reading?) -> some View {
         if let item {
             ScrollView {
                 VStack(alignment: .leading) {
                     Text(item.title).bold()
                     if let image = UIImage(data: item.thumbnail) { Image(uiImage: image).resizable().scaledToFit() }
                     Text(item.warning).foregroundStyle(.orange)
-                    if !item.answer.isEmpty { Text(item.answer); Divider() }
+                    if let turn = link.journal.turns.first(where: { $0.attachments.contains(item.id) }) {
+                        NavigationLink("Réponse") { pages(turn) }
+                    }
                     Text(item.text.isEmpty ? "Pas de texte reconnu" : item.text)
+                    Button("Analyser") {
+                        draft = Draft(prompt: "Analyse ce document.", attachments: [item.id], provider: provider, style: detail)
+                        compose = true
+                    }
                     Button("Relire") { link.send("read", item: item.id.uuidString) }
                     Text(link.note).font(.caption)
                 }
@@ -82,15 +160,38 @@ struct IRISWatch: App {
     }
 
     private var assistant: some View {
-        ScrollView {
-            TextField("Ta question", text: $draft)
-            Toggle("Dernier texte", isOn: $attach).disabled(last == nil)
+        List {
+            Button("Nouveau fil") { draft = Draft(provider: provider, style: detail); waiting = false }
+            TextField("Ta question", text: $draft.prompt)
+            if draft.style == "Personnalisé" { TextField("Consignes", text: $draft.custom) }
+            Text(draft.provider + " · " + draft.style).font(.caption)
+            ForEach(draft.attachments, id: \.self) { id in
+                Button { draft.toggle(id) } label: {
+                    if let row = rows.first(where: { $0.id == id }) { Attachment(row: row, selected: true) }
+                    else { Text("Retirer la pièce indisponible") }
+                }
+            }
+            NavigationLink("Joindre · \(draft.attachments.count)") {
+                List {
+                    Button("Nouvelle prise") {
+                        attachNext = link.packet.readings.first?.id
+                        waiting = true
+                        link.send("shoot", projection ? "Projection" : "Document")
+                    }.disabled(!link.online)
+                    if waiting { Button("Annuler l’ajout") { waiting = false } }
+                    Button("Photos sur iPhone") { link.send("photos") }
+                    Text(link.note).font(.caption)
+                    ForEach(rows) { row in
+                        Button { draft.toggle(row.id) } label: { Attachment(row: row, selected: draft.attachments.contains(row.id)) }
+                    }
+                }
+            }
             Button("Préparer sur iPhone") {
-                link.send("draft", draft, item: attach ? (last?.id.uuidString ?? "") : "")
-            }.disabled(draft.isEmpty || !link.online)
-            Text(link.note)
+                guard let data = try? JSONEncoder().encode(draft), data.count < 45000 else { link.note = "Brouillon trop long"; return }
+                link.send("draft", String(decoding: data, as: UTF8.self))
+            }.disabled(draft.prompt.isEmpty || !link.online)
+            Text(link.online ? link.note : "Hors ligne · brouillon conservé").font(.caption)
             Text(link.packet.status).font(.caption)
-            Button("Effacer le brouillon") { draft = "" }
-        }
+        }.navigationTitle("Assistant")
     }
 }

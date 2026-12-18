@@ -1,8 +1,8 @@
 name: IRIS
 settings:
   base:
-    MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "3"
     SWIFT_VERSION: "5.0"
     GENERATE_INFOPLIST_FILE: YES
 targets:
@@ -30,6 +30,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Exporter vos originaux vers l’album IRIS à votre demande."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Ajouter votre sélection à Photos."
         INFOPLIST_KEY_NSCameraUsageDescription: "Photographier vos documents et projections autorisés dans la galerie locale IRIS."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

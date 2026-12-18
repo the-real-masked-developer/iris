@@ -1,10 +1,14 @@
 name: IRIS iPhone + Watch
 on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/iphone.yml"]
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'feat(iris) - valider les parcours iPhone et Watch 0.3.0'
     runs-on: macos-latest
     timeout-minutes: 12
     steps:
@@ -20,15 +24,15 @@ jobs:
           /tmp/iris-packet
       - run: brew install xcodegen
       - run: bash ios/build.sh
-      - name: Livrer une préversion dans le dépôt privé
+      - name: Livrer une préversion dans le dépôt public
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh repo view "$GITHUB_REPOSITORY" --json isPrivate --jq .isPrivate)" = true
-          tag="iris-0.2.0-build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          test "$(gh repo view "$GITHUB_REPOSITORY" --json isPrivate --jq .isPrivate)" = false
+          tag="iris-0.3.0-build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" ios/IRIS-unsigned.ipa ios/IRIS-unsigned.sha256 \
-            --target "$GITHUB_SHA" --prerelease --title "IRIS 0.2.0 · iPhone + Apple Watch" \
+            --target "$GITHUB_SHA" --prerelease --title "IRIS 0.3.0 · iPhone + Apple Watch" \
             --notes "Paquet de test non signé. Signature personnelle requise sur les deux appareils. Voir ios/README.md. Aucun test matériel réalisé."
           gh release download "$tag" -D "$RUNNER_TEMP/verify"
           cd "$RUNNER_TEMP/verify"

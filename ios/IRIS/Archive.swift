@@ -47,6 +47,10 @@ actor Archive {
         return item
     }
 
+    func bytes(_ id: UUID) throws -> Data {
+        try Data(contentsOf: root.appending(path: id.uuidString).appending(path: "original"))
+    }
+
     func original(_ item: Capture) throws -> Data {
         try Data(contentsOf: root.appending(path: item.id.uuidString).appending(path: "original"))
     }

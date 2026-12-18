@@ -3,6 +3,7 @@ import Foundation
 @main
 struct PacketTest {
     static func main() throws {
+        try checkHistory()
         let entries = (0..<30).map { i in
             Reading(id: UUID(), title: "Test", date: Date(), text: String(repeating: "abc", count: 3000),
                     warning: "", thumbnail: Data(repeating: 1, count: 9000), answer: String(repeating: "é", count: 4000))
@@ -18,5 +19,31 @@ struct PacketTest {
         let empty = try Packet(status: "Vide", readings: [], battery: -1).bounded()
         let decoded = try JSONDecoder().decode(Packet.self, from: empty)
         precondition(decoded.readings.isEmpty)
+    }
+}
+
+extension PacketTest {
+    static func checkHistory() throws {
+        let a = UUID(), b = UUID()
+        var draft = Draft(prompt: "Question fictive")
+        draft.toggle(a); draft.toggle(b); draft.toggle(a)
+        precondition(draft.attachments == [b])
+        let raw = #"[{"number":"3b","question":"Test","answers":["A","C"],"explanation":"Test","state":"ok"},{"number":"4","question":"Flou","answers":["A"],"explanation":"","state":"illisible"}]"#
+        let turn = Turn(id: draft.id, thread: draft.thread, date: Date(), prompt: draft.prompt,
+                        attachments: draft.attachments, provider: draft.provider, answer: raw)
+        var journal = Journal()
+        journal.add(turn); journal.add(turn)
+        precondition(journal.turns.count == 1 && journal.threads.count == 1)
+        precondition(turn.cards[0].number == "3b" && turn.cards[0].answers == ["A","C"])
+        precondition(turn.cards[1].answers == ["Lecture impossible"])
+        precondition(Card.parse("libre")[0].answers == ["libre"])
+        let restored = try JSONDecoder().decode(Journal.self, from: JSONEncoder().encode(journal))
+        precondition(restored.turns.first?.cards == turn.cards)
+        precondition(draft.render([], history: journal.turns).contains("Original indisponible"))
+        precondition(draft.render([], history: journal.turns).contains("Réponse précédente"))
+        let other = Draft(prompt: "Nouveau fil")
+        precondition(!other.render([], history: journal.turns).contains("Réponse précédente"))
+        let rows = Array(repeating: Reading(id: a, title: "", date: Date(), text: "", warning: "", thumbnail: Data()), count: 120)
+        for limit in [20,50,100] { precondition(journal.snapshot(rows, count: limit).readings.count == limit) }
     }
 }

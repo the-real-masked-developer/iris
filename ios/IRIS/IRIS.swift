@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 @main
@@ -21,10 +22,10 @@ struct Studio: View {
 
     @StateObject private var bridge = Link()
     @State private var readings: [Reading] = []
-    @State private var pendingSheet: Question?
-    @State private var question: Question?
+    @State private var pendingSheet: Draft?
+    @State private var question: Draft?
     @State private var loaded = false
-    @State private var textReply = ""
+
 
     private func report(_ status: String, preview: Data? = nil) {
         let battery = UIDevice.current.batteryLevel
@@ -38,7 +39,7 @@ struct Studio: View {
         let value = command["value"] ?? ""
         let ref = command["item"] ?? ""
         switch command["action"] {
-        case "sync": report(notice.isEmpty ? camera.message : notice)
+        case "sync": sync(); report(notice.isEmpty ? camera.message : notice)
         case "preview", "shoot":
             guard camera.ready else { return "Caméra indisponible" }
             let chosen = Mode(rawValue: value) ?? mode
@@ -48,10 +49,17 @@ struct Studio: View {
         case "read":
             guard let item = items.first(where: { $0.id.uuidString == ref }) else { return "Original indisponible" }
             rescan(item)
+        case "photos":
+            importRequested = true
+            gallery = true
+            return "Choisis les photos sur l’iPhone"
+        case "cache":
+            if let count = Int(value), [20,50,100].contains(count) { cache = count; sync() }
         case "draft":
-            let reading = readings.first { $0.id.uuidString == ref }
-            guard ref.isEmpty || reading != nil else { return "Texte indisponible" }
-            question = Question(item: reading, prompt: value)
+            guard let draft = try? JSONDecoder().decode(Draft.self, from: Data(value.utf8)),
+                  !journal.turns.contains(where: { $0.id == draft.id }) else { return "Déjà traité ou invalide" }
+            guard draft.attachments.allSatisfy({ id in readings.contains { $0.id == id } }) else { return "Original indisponible" }
+            question = draft
             return "Confirme sur l’iPhone"
         default: return "Commande inconnue"
         }
@@ -66,6 +74,7 @@ struct Studio: View {
         try await Archive.shared.store(reading)
         readings.removeAll { $0.id == item.id }
         readings.insert(reading, at: 0)
+        sync()
         notice = reading.warning.isEmpty ? "Lecture prête" : "À vérifier"
         report(notice)
     }
@@ -79,23 +88,155 @@ struct Studio: View {
         }
     }
 
-    private func saveReply(_ answer: String, for request: Question) {
-        guard var reading = request.item else {
-            textReply = answer
-            report(String(answer.prefix(1200)))
-            return
-        }
-        reading.answer = answer
+    @State private var journal = Journal()
+    @State private var selection = [UUID]()
+    @State private var imports = [PhotosPickerItem]()
+    @State private var importRequested = false
+    @AppStorage("automatic") private var automatic = false
+    @AppStorage("cache") private var cache = 20
+    @AppStorage("destination") private var destination = "OpenAI"
+    @AppStorage("detail") private var detail = "Standard"
+    @AppStorage("pendingDraft") private var draftData = Data()
+
+    private func sync() { bridge.sync(journal.snapshot(readings, count: cache)) }
+    private func open(_ draft: Draft) {
+        if gallery { pendingSheet = draft; gallery = false }
+        else { question = draft }
+    }
+
+    private func saveReply(_ turn: Turn) throws {
+        var next = journal
+        next.add(turn)
+        try next.save()
+        journal = next
+        sync()
+        report("Réponse disponible")
+    }
+
+    private func add(_ bytes: Data, label: String) async throws {
+        let item = try await Archive.shared.save(bytes, mode: .document, source: label)
+        items.insert(item, at: 0)
+        try await analyze(bytes, item)
+        selection.insert(item.id, at: 0)
+    }
+
+    private func importPhotos(_ photos: [PhotosPickerItem]) {
+        guard !photos.isEmpty else { return }
+        busy = true
         Task {
-            do {
-                try await Archive.shared.store(reading)
-                readings.removeAll { $0.id == reading.id }
-                readings.insert(reading, at: 0)
-                report("Réponse disponible")
-            } catch { failure = "Réponse non enregistrée" }
+            defer { imports = []; busy = false }
+            for photo in photos {
+                do {
+                    guard let data = try await photo.loadTransferable(type: Data.self) else { throw CocoaError(.fileReadCorruptFile) }
+                    try await add(data, label: "Photos")
+                } catch { notice = "Échec de lecture d’une photo"; failure = error.localizedDescription }
+            }
         }
     }
 
+    private var library: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button(selection.isEmpty ? "Nouveau fil" : "Interroger · \(selection.count) document(s)") {
+                        open(Draft(prompt: selection.isEmpty ? "" : "Analyse les documents dans l’ordre.", attachments: selection, provider: destination, style: detail))
+                    }
+                    if let saved = try? JSONDecoder().decode(Draft.self, from: draftData) {
+                        Button("Reprendre le brouillon") { open(saved) }
+                        Button("Supprimer le brouillon", role: .destructive) { draftData = Data() }
+                    }
+                    PhotosPicker(selection: $imports, selectionBehavior: .ordered, matching: .images) {
+                        Label("Importer de Photos", systemImage: "photo.on.rectangle")
+                    }
+                    Button("Nouvelle prise") { gallery = false }
+                    if !selection.isEmpty { Button("Désélectionner") { selection = [] } }
+                    NavigationLink("Fils et versions · \(journal.threads.count)") { threads }
+                    DisclosureGroup("Réglages") {
+                        Toggle("Préparer l’analyse après capture", isOn: $automatic)
+                        Picker("Fournisseur", selection: $destination) { Text("OpenAI").tag("OpenAI"); Text("Gemini").tag("Gemini") }
+                        Picker("Détail", selection: $detail) { ForEach(Draft.styles, id: \.self) { Text($0) } }
+                        Picker("Miniatures Watch", selection: $cache) { ForEach([20,50,100], id: \.self) { Text(String($0)) } }
+                        Text("Les envois externes exigent ta confirmation.").font(.caption)
+                    }
+                }
+                if busy { ProgressView("Lecture…") }
+                ForEach(items) { item in entry(item) }
+            }
+            .disabled(busy).interactiveDismissDisabled(busy)
+            .navigationTitle("Galerie IRIS")
+            .toolbar { Button("Fermer") { gallery = false }.disabled(busy) }
+            .photosPicker(isPresented: $importRequested, selection: $imports, selectionBehavior: .ordered, matching: .images)
+            .onChange(of: imports) { importPhotos(imports) }
+            .onChange(of: cache) { sync() }
+        }
+    }
+
+    private var threads: some View {
+        List {
+            ForEach(journal.threads) { root in
+                Section(String(root.prompt.prefix(70))) {
+                    ForEach(journal.turns.filter { $0.thread == root.thread }) { turn in
+                        NavigationLink {
+                            AnswerPages(turn: turn) { next in
+                                open(Draft(thread: turn.thread, prompt: next, attachments: turn.attachments, provider: turn.provider, style: detail))
+                            }.padding()
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(turn.prompt).lineLimit(2)
+                                Text(turn.provider + " · " + turn.date.formatted()).font(.caption)
+                            }
+                        }
+                    }
+                    Button("Supprimer le fil", role: .destructive) { deleting = root.thread }
+                }
+            }
+        }.navigationTitle("Historique")
+        .confirmationDialog("Effacer toutes les versions du fil ?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button("Supprimer", role: .destructive) {
+                guard let id = deleting else { return }
+                var copy = journal
+                copy.turns.removeAll { $0.thread == id }
+                do { try copy.save(); journal = copy; sync() }
+                catch { failure = "Suppression impossible" }
+            }
+        }
+    }
+    @State private var deleting: UUID?
+
+    private func entry(_ item: Capture) -> some View {
+        Section(item.createdAt.formatted(date: .abbreviated, time: .standard)) {
+            NavigationLink {
+                Reader(item: item, crop: { data in
+                    busy = true
+                    Task {
+                        defer { busy = false }
+                        do { try await add(data, label: "Recadrage") }
+                        catch { failure = error.localizedDescription }
+                    }
+                }) {
+                    items.removeAll { $0.id == item.id }
+                    readings.removeAll { $0.id == item.id }
+                    selection.removeAll { $0 == item.id }
+                    sync()
+                    report("Galerie mise à jour")
+                }
+            } label: { Label("Original · recadrer ou exporter", systemImage: "photo") }
+            if let row = readings.first(where: { $0.id == item.id }) {
+                Button {
+                    if selection.contains(item.id) { selection.removeAll { $0 == item.id } }
+                    else { selection.append(item.id) }
+                } label: { Attachment(row: row, selected: selection.contains(item.id)) }
+                if !row.warning.isEmpty { Text(row.warning).foregroundStyle(.orange) }
+                DisclosureGroup("Texte reconnu") { Text(row.text.isEmpty ? "Illisible" : row.text).textSelection(.enabled) }
+                if let turn = journal.turns.first(where: { $0.attachments.contains(item.id) }) {
+                    NavigationLink("Dernière réponse") {
+                        AnswerPages(turn: turn) { next in open(Draft(thread: turn.thread, prompt: next, attachments: turn.attachments, provider: turn.provider)) }
+                    }
+                } else if !row.answer.isEmpty { Text(row.answer) }
+            }
+            Button("Relire localement") { gallery = false; rescan(item) }
+        }
+    }
     private func refresh() {
         bridge.receive = handle
         camera.configure(active: phase == .active && !gallery && question == nil, tele: tele)
@@ -118,7 +259,12 @@ struct Studio: View {
                     }
                     let item = try await Archive.shared.save(data, mode: chosen, source: lens)
                     items.insert(item, at: 0)
-                    do { try await analyze(data, item) }
+                    do {
+                        try await analyze(data, item)
+                        if automatic {
+                            open(Draft(prompt: "Analyse ce document.", attachments: [item.id], provider: destination, style: detail))
+                        }
+                    }
                     catch { notice = "Original enregistré, lecture impossible"; report(notice) }
                 } catch { failure = "Prise non enregistrée. " + error.localizedDescription; report("Échec de capture") }
             }
@@ -171,6 +317,7 @@ struct Studio: View {
             bridge.receive = handle
             bridge.start()
             do {
+                journal = try Journal.load()
                 items = try await Archive.shared.list()
                 var saved = [Reading]()
                 for item in items {
@@ -178,53 +325,17 @@ struct Studio: View {
                 }
                 readings = saved
                 loaded = true
+                sync()
                 report("IRIS prêt")
             }
             catch { failure = error.localizedDescription }
         }
         .sheet(isPresented: $gallery, onDismiss: { question = pendingSheet; pendingSheet = nil }) {
-            NavigationStack {
-                List {
-                    Section {
-                        Button("Assistant · texte seul") {
-                            gallery = false
-                            pendingSheet = Question(item: nil, prompt: "")
-                        }
-                        if !textReply.isEmpty { Text(textReply).textSelection(.enabled) }
-                    }
-                    ForEach(items) { item in
-                        Section(item.createdAt.formatted(date: .abbreviated, time: .standard)) {
-                            NavigationLink {
-                                Reader(item: item) {
-                                    items.removeAll { $0.id == item.id }
-                                    readings.removeAll { $0.id == item.id }
-                                    report("Galerie mise à jour")
-                                }
-                            } label: { Label(item.mode.rawValue + " · " + item.source, systemImage: "photo") }
-                            if let reading = readings.first(where: { $0.id == item.id }) {
-                                if !reading.warning.isEmpty { Text(reading.warning).foregroundStyle(.orange) }
-                                DisclosureGroup("Texte reconnu") {
-                                    Text(reading.text.isEmpty ? "Aucun texte reconnu" : reading.text).textSelection(.enabled)
-                                }
-                                if !reading.answer.isEmpty {
-                                    DisclosureGroup("Réponse IA") { Text(reading.answer).textSelection(.enabled) }
-                                }
-                                Button("Interroger l’assistant") {
-                                    gallery = false
-                                    pendingSheet = Question(item: reading, prompt: "Explique ce document. Conserve la numérotation et toutes les réponses pertinentes. Signale les passages incertains.")
-                                }
-                            }
-                            Button("Relire localement") { gallery = false; rescan(item) }
-                        }
-                    }
-                }
-                .navigationTitle("Galerie IRIS")
-                .toolbar { Button("Fermer") { gallery = false } }
-            }
+            library
         }
         .onChange(of: question?.id) { refresh() }
         .sheet(item: $question) { request in
-            Assistant(question: request) { saveReply($0, for: request) }
+            Assistant(draft: request, readings: readings, history: journal.turns, completed: saveReply, status: { report($0) })
         }
         .alert("IRIS", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") { failure = nil }
@@ -234,6 +345,8 @@ struct Studio: View {
 
 struct Reader: View {
     let item: Capture
+    let crop: (Data) -> Void
+    @State private var editing = false
     let removed: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var photo: UIImage?
@@ -263,7 +376,25 @@ struct Reader: View {
                 if photo == nil { error = "Original illisible" }
             } catch { self.error = "Original indisponible" }
         }
-        .toolbar { Button("Supprimer", role: .destructive) { confirm = true } }
+        .toolbar {
+            Button("Recadrer") { editing = true }.disabled(photo == nil)
+            Menu {
+                Button("Exporter dans Photos · IRIS") {
+                    Task {
+                        do {
+                            try await PhotoTools.export(Archive.shared.original(item))
+                            error = "Copié dans Photos"
+                        } catch { self.error = error.localizedDescription }
+                    }
+                }
+                Button("Supprimer", role: .destructive) { confirm = true }
+            } label: { Image(systemName: "ellipsis.circle") }
+        }
+        .sheet(isPresented: $editing) {
+            if let photo {
+                Crop(source: photo) { bytes in crop(bytes); editing = false; dismiss() }
+            }
+        }
         .confirmationDialog("Supprimer cet original ?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) {
                 Task {
