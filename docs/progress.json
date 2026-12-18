@@ -38,7 +38,7 @@
       "status": "planned"
     }
   ],
-  "next": "Vérifier la préversion privée et la signature personnelle puis les essais sur appareils.",
+  "next": "Signer les deux apps sur Windows, tester leur liaison, la capture et la lecture sur appareils. Valider les mesures P01 et compléter les fonctions ouvertes de P02 et P03.",
   "measurements": [],
   "files": [
     "AGENTS.md",
@@ -70,6 +70,12 @@
     "build": "ios_watchos_compiled",
     "devices": "untested",
     "ipa": "archive_verified",
-    "delivery": "release_pending"
+    "delivery": "private_release_download_verified"
+  },
+  "release": {
+    "tag": "iris-0.2.0-build-3-1",
+    "run": 50221914794,
+    "signed": false,
+    "sha256": "03875adf5f3caf8e67a039088349eadd59f05d00415ac367f065073fc2cb6269"
   }
 }
