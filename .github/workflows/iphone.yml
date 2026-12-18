@@ -2,13 +2,13 @@ name: IRIS iPhone + Watch
 on:
   push:
     branches: [main]
-    paths: ["watchos/IRISWatch.swift"]
+    paths: [".github/workflows/iphone.yml"]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'feat(iris) - tester le paquet iPhone et Watch 0.2.0'
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'fix(iris) - valider le paquet iPhone et Watch 2'
     runs-on: macos-latest
     timeout-minutes: 12
     steps:

@@ -63,5 +63,11 @@
     "watchos/IRISWatch.swift",
     "ios/build.sh",
     "tests/PacketTest.swift"
-  ]
+  ],
+  "checks": {
+    "archive": "passed_on_macos",
+    "packet": "passed_on_macos",
+    "build": "retry_after_reader_error",
+    "devices": "untested"
+  }
 }

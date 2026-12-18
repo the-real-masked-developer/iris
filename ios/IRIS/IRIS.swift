@@ -257,7 +257,7 @@ struct Reader: View {
                 let bytes = try await Archive.shared.original(item)
                 photo = UIImage(data: bytes)
                 if photo == nil { error = "Original illisible" }
-            } catch { error = "Original indisponible" }
+            } catch { self.error = "Original indisponible" }
         }
         .toolbar { Button("Supprimer", role: .destructive) { confirm = true } }
         .confirmationDialog("Supprimer cet original ?", isPresented: $confirm, titleVisibility: .visible) {

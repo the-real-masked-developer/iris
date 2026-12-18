@@ -8,7 +8,6 @@ struct IRISWatch: App {
     @AppStorage("draft") private var draft = ""
     @State private var projection = false
     @State private var attach = true
-    @State private var confirm = false
     private var last: Reading? { link.packet.readings.first }
 
     var body: some Scene {
