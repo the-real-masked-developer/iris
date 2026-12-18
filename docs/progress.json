@@ -1,0 +1,53 @@
+{
+  "project": "IRIS",
+  "current": "P01",
+  "phases": [
+    {
+      "id": "P00",
+      "name": "Conception",
+      "status": "documented"
+    },
+    {
+      "id": "P01",
+      "name": "Essais optiques",
+      "status": "protocol_ready"
+    },
+    {
+      "id": "P02",
+      "name": "Analyse IA",
+      "status": "planned"
+    },
+    {
+      "id": "P03",
+      "name": "Interfaces iPhone et Apple Watch",
+      "status": "planned"
+    },
+    {
+      "id": "P04",
+      "name": "Prototype matériel",
+      "status": "planned"
+    },
+    {
+      "id": "P05",
+      "name": "Autonomie et transmission",
+      "status": "planned"
+    },
+    {
+      "id": "P06",
+      "name": "Optimisation optique et miniaturisation",
+      "status": "planned"
+    }
+  ],
+  "next": "Mesurer la lecture à 15 m à ×1 et ×3 sur iPhone.",
+  "measurements": [],
+  "files": [
+    "AGENTS.md",
+    "README.md",
+    "docs/specification.md",
+    "design/watch.md",
+    "docs/architecture.md",
+    "tests/optique.md",
+    "tests/mesures.csv",
+    "tests/mire.html"
+  ]
+}
