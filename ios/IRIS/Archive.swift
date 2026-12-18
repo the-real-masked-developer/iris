@@ -17,7 +17,7 @@ actor Archive {
     static let shared = Archive()
     private let session = UUID()
     private let fm = FileManager.default
-    private let root: URL
+    let root: URL
     init(root: URL = URL.applicationSupportDirectory.appending(path: "IRIS", directoryHint: .isDirectory)) { self.root = root }
 
     func list() throws -> [Capture] {

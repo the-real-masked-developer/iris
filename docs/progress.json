@@ -1,6 +1,6 @@
 {
   "project": "IRIS",
-  "current": "P01",
+  "current": "P03",
   "phases": [
     {
       "id": "P00",
@@ -15,12 +15,12 @@
     {
       "id": "P02",
       "name": "Analyse IA",
-      "status": "planned"
+      "status": "partial_pending_build"
     },
     {
       "id": "P03",
       "name": "Interfaces iPhone et Apple Watch",
-      "status": "planned"
+      "status": "partial_pending_build"
     },
     {
       "id": "P04",
@@ -38,7 +38,7 @@
       "status": "planned"
     }
   ],
-  "next": "Compiler et signer le prototype iPhone, vérifier les originaux puis appliquer le protocole à ×1 et ×3. Reporter le matériel externe après validation du parcours sur téléphone.",
+  "next": "Vérifier la compilation des deux cibles, signer sur Windows, tester la liaison et les prises sur les appareils. P01 reste ouvert.",
   "measurements": [],
   "files": [
     "AGENTS.md",
@@ -55,6 +55,13 @@
     "ios/project.yml",
     "ios/README.md",
     ".github/workflows/iphone.yml",
-    "tests/ArchiveTest.swift"
+    "tests/ArchiveTest.swift",
+    "ios/IRIS/Analysis.swift",
+    "ios/IRIS/Assistant.swift",
+    "ios/Shared/Link.swift",
+    "ios/Shared/Packet.swift",
+    "watchos/IRISWatch.swift",
+    "ios/build.sh",
+    "tests/PacketTest.swift"
   ]
 }

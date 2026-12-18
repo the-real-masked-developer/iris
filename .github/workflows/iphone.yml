@@ -1,27 +1,32 @@
-name: IRIS iPhone
-on: workflow_dispatch
+name: IRIS iPhone + Watch
+on:
+  push:
+    branches: [main]
+    paths: ["watchos/IRISWatch.swift"]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'feat(iris) - tester le paquet iPhone et Watch 0.2.0'
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - run: swiftc -parse-as-library ios/IRIS/Archive.swift tests/ArchiveTest.swift -o /tmp/iris-test && /tmp/iris-test
-      - run: brew install xcodegen
-      - working-directory: ios
+      - name: Tester les originaux et la synchronisation
         run: |
           set -euo pipefail
-          xcodegen generate
-          xcodebuild -project IRIS.xcodeproj -scheme IRIS -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-          mkdir Payload
-          cp -R build/Build/Products/Release-iphoneos/IRIS.app Payload/
-          plutil -extract NSCameraUsageDescription raw Payload/IRIS.app/Info.plist
-          test -x Payload/IRIS.app/IRIS
-          ditto -c -k --keepParent Payload IRIS-unsigned.ipa
+          swiftc -parse-as-library ios/IRIS/Archive.swift tests/ArchiveTest.swift -o /tmp/iris-test
+          /tmp/iris-test
+          swiftc -parse-as-library ios/Shared/Packet.swift tests/PacketTest.swift -o /tmp/iris-packet
+          /tmp/iris-packet
+      - run: brew install xcodegen
+      - run: bash ios/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: IRIS-iPhone-unsigned
-          path: ios/IRIS-unsigned.ipa
-          retention-days: 7
+          name: IRIS-iPhone-Watch-unsigned
+          path: |
+            ios/IRIS-unsigned.ipa
+            ios/IRIS-unsigned.sha256
+          if-no-files-found: error
+          retention-days: 1

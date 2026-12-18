@@ -1,18 +1,27 @@
-# IRIS sur iPhone · P01
+# IRIS · iPhone et Apple Watch
 
-Prototype SwiftUI pour iOS 17 ou ultérieur. Les deux modes classent les prises. Ils utilisent les mêmes réglages automatiques. Les libellés ×1 et ×3 correspondent aux objectifs physiques de l’iPhone 14 Pro Max. Le curseur dans la galerie agrandit uniquement la consultation.
+## Construire depuis Windows
 
-## Compilation
+Le workflow [IRIS iPhone + Watch](https://github.com/the-real-masked-developer/iris/actions/workflows/iphone.yml) exécute deux tests Swift sur macOS puis compile séparément les cibles iOS 17 et watchOS 10. Vérifier le blocage des dépassements avant exécution. Dans Actions, utiliser Run workflow sur main si nécessaire. Attendre la réussite. Télécharger l’artefact IRIS-iPhone-Watch-unsigned sous 24 h et extraire le ZIP. Comparer le résultat de `Get-FileHash .\IRIS-unsigned.ipa -Algorithm SHA256` au fichier .sha256.
 
-Sur macOS avec Xcode et XcodeGen, exécuter `cd ios && xcodegen generate && open IRIS.xcodeproj` depuis la racine. Choisir son équipe de signature et un identifiant disponible dans Signing & Capabilities. Lancer sur l’iPhone. Le simulateur ne valide pas les objectifs.
+Sur un Mac avec Xcode, SDK watchOS et XcodeGen, la commande équivalente depuis la racine est `bash ios/build.sh`. Le script vérifie les exécutables et les identifiants avant de réunir les deux apps dans une IPA non signée.
 
-Depuis Windows, le workflow manuel **IRIS iPhone** teste l’archive sur macOS puis prépare une IPA non signée. Vérifier le quota macOS avant lancement. Une signature et un profil de provisionnement sont nécessaires pour l’installation. Aucun certificat dans le dépôt.
+## Installation personnelle sur Windows
 
-## Contrôles sur téléphone
+L’IPA doit être signée pour les deux appareils. [WatchBridge](https://github.com/AdminZachary/WatchBridge) est une piste tierce non officielle. Vérifier la compatibilité des versions installées, la provenance du logiciel et les implications de lui confier un compte Apple. Ne jamais déposer de clé, mot de passe ou fichier de jumelage dans GitHub ou le chat.
 
-1. Refuser l’accès, vérifier le message puis réautoriser dans Réglages. Contrôler l’aperçu au retour.
-2. En paysage, cadrer les quatre repères de la mire. Vérifier les deux sens de rotation sur l’original. Suivre [le protocole](../tests/optique.md) et reporter les valeurs dans une copie du CSV.
-3. Vérifier les modes, l’indisponibilité du déclencheur pendant la sauvegarde, le nombre de prises et la relecture après fermeture complète.
-4. Passer en arrière-plan et revenir. Vérifier l’arrêt puis la reprise de la caméra. Ouvrir la galerie et supprimer un cliché fictif. Vérifier que les autres restent lisibles.
+1. Garder la montre jumelée à l’iPhone. Suivre la préparation des appareils et le mode développeur décrits par WatchBridge. Utiliser uniquement des appareils personnels de confiance.
+2. Choisir l’IPA combinée originale pour la signature locale et l’installation iPhone puis Watch. Si une révocation de certificat est proposée, interrompre et vérifier les conséquences sur SideStore et les autres apps.
+3. Vérifier les deux icônes et les deux lancements. Prévoir le renouvellement des profils gratuits sous sept jours. Vérifier séparément la montre. Cette procédure reste à tester sur les appareils réels.
 
-Les originaux restent dans Application Support, soumis aux paramètres de sauvegarde iOS. Aucune copie dans Photos, aucun envoi à un fournisseur. La désinstallation peut effacer la galerie. Aucun résultat matériel validé.
+## Essai sans API
+
+Ouvrir IRIS sur iPhone, autoriser la caméra et rester sur le viseur. Ouvrir IRIS sur la Watch et choisir Capture. Demander un aperçu ponctuel, puis une prise. L’aperçu déclenche une photo temporaire sans archivage. Les modes classent les prises. Le choix du grand-angle ou du téléobjectif se fait sur iPhone 14 Pro Max.
+
+Comparer la transcription locale à la [mire](../tests/optique.md). Vérifier les deux orientations paysage, le déclenchement simultané, la perte de connexion, la reprise et la suppression. Vérifier que le téléphone verrouillé ne capture rien. Contrôler les originaux après redémarrage. La galerie est soumise aux paramètres de sauvegarde iOS et peut disparaître à la désinstallation.
+
+Les alertes de cadrage, luminosité et contraste sont indicatives. La Watch reçoit un extrait des dernières lectures. Les originaux et le texte intégral restent consultables sur iPhone. Les données de la montre peuvent être anciennes après une coupure.
+
+## Assistant facultatif
+
+Préparer une question depuis la montre ou la galerie. Contrôler le texte OCR, choisir le fournisseur et un modèle disponible, saisir une clé personnelle uniquement sur l’iPhone et confirmer. La clé reste en mémoire pendant la feuille. Les appels peuvent coûter de l’argent. Pour un essai à 0 €, rester en lecture locale. Ne pas envoyer de document sensible. Seule la dernière réponse par capture est conservée. Le texte seul reste temporaire.
