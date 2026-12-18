@@ -2,7 +2,7 @@
 
 Assistant de lecture pour documents et projections autorisés, piloté depuis l’iPhone ou l’Apple Watch.
 
-**P00 · Conception documentée.** Aucun logiciel déployé. Le premier essai utilise le matériel existant et ne nécessite aucune clé API.
+**P01 · [Prototype iPhone](ios/README.md)** en attente de compilation et de validation sur appareil. Galerie locale sans clé API. La montre et l’analyse IA restent à développer.
 
 - [Besoins, arbitrages et questions ouvertes](docs/specification.md)
 - [Parcours sur la montre](design/watch.md)

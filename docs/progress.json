@@ -10,7 +10,7 @@
     {
       "id": "P01",
       "name": "Essais optiques",
-      "status": "protocol_ready"
+      "status": "prototype_pending_build"
     },
     {
       "id": "P02",
@@ -38,7 +38,7 @@
       "status": "planned"
     }
   ],
-  "next": "Mesurer la lecture à 15 m à ×1 et ×3 sur iPhone.",
+  "next": "Compiler et signer le prototype iPhone, vérifier les originaux puis appliquer le protocole à ×1 et ×3. Reporter le matériel externe après validation du parcours sur téléphone.",
   "measurements": [],
   "files": [
     "AGENTS.md",
@@ -48,6 +48,13 @@
     "docs/architecture.md",
     "tests/optique.md",
     "tests/mesures.csv",
-    "tests/mire.html"
+    "tests/mire.html",
+    "ios/IRIS/Archive.swift",
+    "ios/IRIS/Camera.swift",
+    "ios/IRIS/IRIS.swift",
+    "ios/project.yml",
+    "ios/README.md",
+    ".github/workflows/iphone.yml",
+    "tests/ArchiveTest.swift"
   ]
 }

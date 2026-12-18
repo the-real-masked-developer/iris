@@ -17,3 +17,8 @@ La galerie IRIS reçoit automatiquement les clichés IRIS. L’export facultatif
 ## Décisions ouvertes
 
 Deux optiques spécialisées sont envisagées. Comparer intégration commune, modules autonomes et modules interchangeables après mesures. Aucun composant commandé. Relever largeur réelle de projection, plus petit texte utile, tolérance d’encombrement et rythme de prise. Confirmer l’accès à macOS et Xcode avant les essais natifs. Choisir le premier fournisseur IA selon qualité, coût et confidentialité.
+
+
+## Ordre de développement validé
+
+Développer et valider le parcours complet avec l’iPhone comme seule source optique. Adapter ensuite le moteur à la caméra externe. Les essais matériels externes restent différés.

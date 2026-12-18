@@ -1,0 +1,22 @@
+name: IRIS
+targets:
+  IRIS:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [IRIS]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.masked.iris
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "Photographier vos documents et projections autorisés dans la galerie locale IRIS."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+schemes:
+  IRIS:
+    build:
+      targets:
+        IRIS: all

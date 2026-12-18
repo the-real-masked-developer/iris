@@ -20,3 +20,8 @@ Les champs proposés seront confrontés à des données fictives avant intégrat
 ## Points à tester sur appareils
 
 Mesurer séparément le délai de l’aperçu, du transfert et de l’analyse. Tester écran verrouillé, téléphone hors portée, montre en veille, reprise et commande simultanée. Évaluer la faisabilité de l’aperçu continu avant de choisir entre flux vidéo et images périodiques.
+
+
+## Première implémentation iPhone
+
+PhotoSource livre les octets au contrôleur. Camera gère AVFoundation. Archive conserve les originaux et leurs métadonnées par renommage de dossier après écriture. Une session correspond au lancement du processus. La vue de prévisualisation reste liée à AVFoundation et devra être adaptée pour une autre source. Les miniatures et la synchronisation sont différées.
