@@ -31,4 +31,14 @@ PhotoSource livre les octets au contrôleur. Camera gère AVFoundation. Archive 
 
 Vision lit les clichés en français et anglais sur iPhone. Les alertes reposent sur des seuils exploratoires. Les lectures sont stockées avec leur original. WatchConnectivity transporte les commandes immédiates avec déduplication en mémoire et un état borné à 55 000 octets, 20 entrées au maximum, une miniature, 5 000 caractères OCR et 3 000 caractères de réponse par entrée. Le dernier état remplace le précédent. Aucune capture différée. La confirmation IA reste sur iPhone.
 
-Les exports Photos, le recadrage, les pièces jointes multiples, le classement des réponses par question, les fils persistants et le cache réglable restent ouverts. Les deux cibles sont assemblées avant signature personnelle. Aucun essai physique n’est déduit de la compilation.
+## P03 · Questions, conversations et documents
+
+Le téléphone extrait les énoncés numérotés avant tout appel. Le découpage conserve l’ordre et les choix de réponse. Le rendu structuré conserve le numéro source, les réponses multiples et l’état de confiance. Un contenu non décodable apparaît en réponse libre. Chaque relance volontaire reçoit un nouvel identifiant. Le journal déduplique les réponses par identifiant et conserve la chronologie par fil. Les communications réseau ne sont jamais relancées automatiquement par la logique métier.
+
+Le paquet immédiat est complété par un instantané WatchConnectivity transféré en fichier. Celui-ci contient au plus 100 échanges et la sélection de miniatures configurée. La date de l’instantané écarte les transferts plus anciens. La montre conserve les brouillons et la position par réponse. Seul l’iPhone détient la clé temporaire et prépare la requête finale.
+
+Les PDF et fichiers texte fournissent un index local de passages avec indication de page. Les fichiers sources restent dans Fichiers. Le rapprochement lexical ne constitue pas un contrôle de véracité. Les noms des références utilisées accompagnent les réponses. La relecture d’une photo utilise son original ou une nouvelle copie recadrée. L’album Photos IRIS reçoit uniquement les images exportées volontairement.
+
+## Contrôles encore physiques
+
+Vérifier la précision de l’OCR sur projection et A4, les deux rotations, les autorisations Photos, la reconnexion après veille et la latence réelle. Tester un document scanné, un document multicolonne, une réponse multiple et la reprise de la troisième question. Les essais de fournisseurs simulés ne mesurent ni la disponibilité des modèles ni la qualité de leurs réponses.

@@ -38,7 +38,7 @@
       "status": "planned"
     }
   ],
-  "next": "Vérifier la lecture des questions et les références PDF et TXT. Installation différée.",
+  "next": "Installation différée à la demande du propriétaire. Valider ensuite les parcours documentés, la synchronisation et les mesures optiques sur les appareils.",
   "measurements": [],
   "files": [
     "AGENTS.md",
@@ -70,7 +70,8 @@
     "ios/Shared/Questions.swift",
     "ios/IRIS/References.swift",
     "ios/IRIS/CourseReader.swift",
-    "tests/CourseTest.swift"
+    "tests/CourseTest.swift",
+    "tests/parcours.md"
   ],
   "checks": {
     "archive": "passed_on_macos",
@@ -78,13 +79,17 @@
     "build": "ios_watchos_compiled",
     "devices": "untested",
     "ipa": "archive_verified",
-    "delivery": "private_release_download_verified"
+    "delivery": "public_release_download_verified",
+    "course": "pdf_text_and_txt_passed",
+    "providers": "simulated_passed",
+    "scanned_pdf": "pending_device_test",
+    "live_api": "not_run"
   },
   "release": {
-    "tag": "iris-0.2.0-build-3-1",
-    "run": 50221914794,
+    "tag": "iris-0.4.1-build-7-1",
+    "run": 50225291729,
+    "commit": "224937aa76e0ac57dfad97242802088f334c0ec3",
     "signed": false,
-    "sha256": "03875adf5f3caf8e67a039088349eadd59f05d00415ac367f065073fc2cb6269"
-  },
-  "candidate": "0.4.1"
+    "sha256": "31337e6178a63862490dbd9e314d06016a71ef1472fe5f80b7c3a5ece3de71f0"
+  }
 }
